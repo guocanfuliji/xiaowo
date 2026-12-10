@@ -1,7 +1,7 @@
 # 小蜗 · 比奇堡租房 —— 一键起全套（应用 + MySQL + Redis）
 #
 # 本地试跑：   docker compose up -d --build      → http://127.0.0.1:8080
-# 服务器上：   把 WEB_PORT 改成 127.0.0.1:8080 只对反代开放（见 docs/部署指南.md）
+# 服务器上：   WEB_PORT 保持默认 127.0.0.1:8080，只对反代开放（见 docs/部署指南.md）
 # 变量说明：   cp .env.production.example .env 后按需修改
 name: xiaowo
 
@@ -72,7 +72,14 @@ services:
       TRUST_PROXY: ${TRUST_PROXY:-false}
       TZ: Asia/Shanghai
     ports:
-      - "${WEB_PORT:-8080}:3001"
+      # 默认只绑回环（127.0.0.1:8080），应用不直接暴露公网，由反代转发进来。
+      # 本地直连调试时再显式改成 8080:3001（此时会绑 0.0.0.0，注意安全）。
+      - "${WEB_PORT:-127.0.0.1:8080}:3001"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 volumes:
   dbdata:
