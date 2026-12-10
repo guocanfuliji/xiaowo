@@ -27,8 +27,8 @@ export const DEMO_USER = {
   verified: true
 }
 
-/** 演示账号密码：登录页会直接把它写在提示里，方便评审时一键体验 */
-export const DEMO_PASSWORD = '123456'
+/** 演示账号密码：默认 123456 方便本地一键体验；线上用环境变量 DEMO_PASSWORD 覆盖，别留默认值 */
+export const DEMO_PASSWORD = process.env.DEMO_PASSWORD || '123456'
 
 export const DEMO_FAVORITES = ['H1003', 'H1006', 'H1009']
 

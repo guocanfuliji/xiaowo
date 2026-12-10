@@ -7,7 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { config, ROOT, describeDb } from './config.js'
 import { initDb } from './db/index.js'
-import { initSchema, seedIfEmpty, seedCommunityIfEmpty, seedSaleIfEmpty } from './db/init.js'
+import { initSchema, seedIfEmpty, seedCommunityIfEmpty, seedSaleIfEmpty, DEMO_PASSWORD } from './db/init.js'
 import { router as catalog } from './routes/catalog.js'
 import { router as rental } from './routes/rental.js'
 import { router as social } from './routes/social.js'
@@ -123,6 +123,7 @@ app.listen(config.port, config.host, async () => {
   if (process.env.NODE_ENV === 'production') {
     if (!config.corsOrigin.length) console.warn('  ⚠️  CORS_ORIGIN 未配置，任何网站都能调用本接口，线上请填自己的域名\n')
     if (!config.trustProxy) console.warn('  ⚠️  TRUST_PROXY 未开启，若前面有 Nginx/Caddy，限流会按反代 IP 计算\n')
+    if (DEMO_PASSWORD === '123456') console.warn('  ⚠️  演示账号仍在用默认密码 123456，请通过 DEMO_PASSWORD / VITE_DEMO_PASSWORD 环境变量改掉\n')
   }
 })
 

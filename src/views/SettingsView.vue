@@ -10,6 +10,9 @@ import { Api } from '@/api/index.js'
 const router = useRouter()
 const mail = ref(true)
 const sms = ref(false)
+
+// 演示账号密码：从构建期环境变量读，默认 123456
+const DEMO_PASSWORD = import.meta.env.VITE_DEMO_PASSWORD || '123456'
 const priceAlert = ref(true)
 const newHouseAlert = ref(true)
 const health = ref(null)
@@ -111,7 +114,7 @@ const keys = computed(() => [
           <template v-if="!loggedIn">
             <button class="btn btn--primary" style="margin-top:12px" @click="router.push('/login')">去登录 / 注册</button>
             <p style="font-size:11.5px;color:var(--ink3);margin-top:10px">
-              演示账号：昵称 <b>小蜗</b> · 密码 <b>123456</b>
+              演示账号：昵称 <b>小蜗</b> · 密码 <b>{{ DEMO_PASSWORD }}</b>
             </p>
           </template>
 

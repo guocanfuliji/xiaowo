@@ -50,6 +50,8 @@ services:
         # 前端 Key 在构建时打进 bundle，改了要重新 build
         VITE_AMAP_KEY: ${VITE_AMAP_KEY:-}
         VITE_AMAP_SECURITY: ${VITE_AMAP_SECURITY:-}
+        # 演示账号密码：构建期注入前端展示，运行期 DEMO_PASSWORD 写入后端，两者要保持一致
+        VITE_DEMO_PASSWORD: ${DEMO_PASSWORD:-123456}
     restart: unless-stopped
     depends_on:
       db:
@@ -64,6 +66,8 @@ services:
       DB_PASSWORD: ${MYSQL_APP_PASSWORD:-change-me-app}
       DB_NAME: ${MYSQL_DATABASE:-xiaowo}
       REDIS_URL: redis://cache:6379
+      # 演示账号密码（运行期写入后端），需与上面的 VITE_DEMO_PASSWORD 构建参数一致
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-123456}
       HOST: 0.0.0.0
       PORT: "3001"
       # 线上填自己的域名，例如 https://xiaowo.example.com；留空 = 不限制跨域

@@ -10,6 +10,9 @@ import { state, toast } from '@/stores/app.js'
 const route = useRoute()
 const router = useRouter()
 
+// 演示账号密码：从构建期环境变量读，默认 123456（本地体验）；线上改 VITE_DEMO_PASSWORD
+const DEMO_PASSWORD = import.meta.env.VITE_DEMO_PASSWORD || '123456'
+
 const tab = ref(route.query.tab === 'register' ? 'register' : 'login')
 const loading = ref(false)
 
@@ -48,7 +51,7 @@ async function submitRegister() {
 function fillDemo() {
   tab.value = 'login'
   f.value.account = '小蜗'
-  f.value.password = '123456'
+  f.value.password = DEMO_PASSWORD
   toast('已填入演示账号，直接点登录即可')
 }
 </script>
@@ -101,7 +104,7 @@ function fillDemo() {
         <div class="auth__demo">
           <div>
             <b>演示账号</b>
-            <span>昵称 <em>小蜗</em> · 密码 <em>123456</em></span>
+            <span>昵称 <em>小蜗</em> · 密码 <em>{{ DEMO_PASSWORD }}</em></span>
           </div>
           <button class="btn btn--ghost" style="height:32px;padding:0 12px;font-size:12px" @click="fillDemo">一键填入</button>
         </div>
