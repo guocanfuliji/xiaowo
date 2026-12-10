@@ -62,6 +62,7 @@ npm run dev                      # 仅前端  http://127.0.0.1:5173（已配置 
 | `npm run db:health` | 打印当前数据库驱动、连接串、房源条数 |
 | `npm run db:reset` | 把 demo 数据（房源 / 帖子 / 拍卖）恢复初始状态，不需要登录 |
 | `npm test` | 端到端测试（101 项断言，需前后端都在跑） |
+| `npm run test:unit` | 纯函数单元测试（25 项，node:test 零依赖，不需起服务） |
 | `npm run test:stress` | 拍卖并发压测：50 并发只有 1 个能赢，详见 `docs/并发压测报告.md` |
 | `npm run build` | 构建前端到 `dist/` |
 | `npm start` | 构建 + 启动后端，由 3001 直接托管 `dist/`（单端口生产模式） |
