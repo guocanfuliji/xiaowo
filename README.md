@@ -389,10 +389,12 @@ xiaowo/
 ## 测试
 
 ```bash
-npm run server     # 终端 A
-npm run dev          # 终端 B
-npm test               # 终端 C
+RATE_LIMIT_OFF=true npm run server   # 终端 A（测试须关限流，否则反复登录/注册会被 429 挡掉）
+npm run dev                          # 终端 B
+npm test                             # 终端 C
 ```
+
+> `RATE_LIMIT_OFF=true` 只关闭登录/注册/发帖/评论/出价的限流计数，便于测试连续调用；**线上不要加**。
 
 当前结果：**101/101 通过，0 控制台错误**（测试结束会自动恢复演示数据，不留临时账号）。除了 UI 断言，还会直接查接口确认数据真的写进了数据库：
 

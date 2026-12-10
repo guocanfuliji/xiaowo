@@ -70,6 +70,11 @@ try {
   // Redis 是可选增强层：没配置、或连不上已降级为数据库模式，都不算失败
   ok('Redis 状态正常（可选）', rds ? (!rds.enabled || rds.connected || rds.mode === 'db') : true,
     rds ? `${rds.mode}${rds.mode === 'db' ? ' · 已降级，业务不受影响' : ''}${rds.error ? ' / ' + rds.error : ''}` : '未配置')
+  // 限流会让测试里反复的登录/注册被 429 挡掉，测试时后端须以 RATE_LIMIT_OFF=true 启动
+  if (health?.data?.rateLimitOff !== true) {
+    console.log('  ⚠️  后端未关闭限流（RATE_LIMIT_OFF 未开）：测试会因反复登录/注册触发 429 而大量失败。')
+    console.log('      请用  RATE_LIMIT_OFF=true npm run server  重新启动后端后再跑 npm test。')
+  }
 } catch (e) {
   ok('后端在线', false, '请先 npm run server')
 }

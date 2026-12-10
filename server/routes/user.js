@@ -87,6 +87,8 @@ router.post('/reset', async (req, res, next) => {
     // 拍卖也回到演示初始状态，否则反复出价后所有场次都会由同一个人领跑
     const auc = await resetAuction()
     await Promise.all(auc.ids.map((id) => redis.rankClear('auction:' + id)))
+    // 限流桶一并清空：重置语义应包含「把调试/测试期间打满的登录、发帖等计数归零」
+    await redis.rateClearAll()
     res.json({ ok: true, data: r })
   } catch (e) { next(e) }
 })

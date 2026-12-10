@@ -167,8 +167,10 @@ export const redis = {
     safe((c) => c.set(key(`cache:${k}`), JSON.stringify(val), 'EX', ttl)),
   cacheDel: (...keys) => safe((c) => (keys.length ? c.del(...keys.map((k) => key(`cache:${k}`))) : 0)),
 
-  /* ---- 固定窗口限流：返回剩余可发次数；Redis 不可用返回 null（不拦截） ---- */
+  /* ---- 固定窗口限流：返回剩余可发次数；Redis 不可用返回 null（不拦截） ----
+   * RATE_LIMIT_OFF=true 时直接放行（测试环境），否则测试脚本的重复登录/注册会被自己挡住。 */
   async rateLimit(bucket, limit, windowSec) {
+    if (config.rateLimitOff) return null
     return safe(async (c) => {
       const k = key(`rate:${bucket}`)
       const n = await c.incr(k)
@@ -180,6 +182,22 @@ export const redis = {
   /** 清掉某个限流桶（压测脚本 / 本地调试用，线上下不发这个口子） */
   async rateClear(bucket) {
     return safe((c) => c.del(key(`rate:${bucket}`)))
+  },
+
+  /** 清空所有限流桶（重置演示数据时调用，避免残留计数挡住后续调试/测试） */
+  async rateClearAll() {
+    return safe(async (c) => {
+      const prefix = key('rate:')
+      const keys = []
+      let cursor = '0'
+      do {
+        const [next, batch] = await c.scan(cursor, 'MATCH', prefix + '*', 'COUNT', 100)
+        cursor = next
+        keys.push(...batch)
+      } while (cursor !== '0')
+      if (keys.length) await c.del(...keys)
+      return keys.length
+    })
   },
 
   /* ---- 分布式锁：SET NX PX，释放时用 Lua 校验 token，避免误删别人的锁 ----

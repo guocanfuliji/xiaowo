@@ -61,6 +61,8 @@ export const config = {
     keyPrefix: env('REDIS_PREFIX', 'xw:'),
     cacheTtl: Number(env('REDIS_CACHE_TTL', 30))
   },
+  /** 测试用：置为 true 时所有限流（登录/注册/发帖/评论/出价/意向）一律放行 */
+  rateLimitOff: env('RATE_LIMIT_OFF', '') === 'true',
   seedOnInit: env('SEED_ON_INIT', 'true') !== 'false'
 }
 

@@ -42,6 +42,7 @@ app.get('/api/health', async (req, res, next) => {
         connection: describeDb(),
         houses: Number(row?.n ?? row?.N ?? 0),
         redis: redisStatus(),
+        rateLimitOff: config.rateLimitOff,
         uptime: Math.round(process.uptime()),
         time: new Date().toISOString()
       }
