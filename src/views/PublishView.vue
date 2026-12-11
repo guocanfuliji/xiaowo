@@ -60,13 +60,13 @@ const errors = computed(() => {
 })
 const valid = computed(() => Object.keys(errors.value).length === 0)
 
-function submit() {
+async function submit() {
   if (!valid.value) {
     toast('还有 ' + Object.keys(errors.value).length + ' 项信息待完善', 'warn')
     return
   }
-  const h = publishHouse({ ...f, svg: svg.value, tags: [...f.tags], facilities: [...f.facilities], images: [...images.value] })
-  router.push('/house/' + h.id)
+  const h = await publishHouse({ ...f, svg: svg.value, tags: [...f.tags], facilities: [...f.facilities], images: [...images.value] })
+  if (h?.id) router.push('/house/' + h.id)
 }
 
 /** 选择图片后逐个上传，成功拿到 URL 才计入 images */

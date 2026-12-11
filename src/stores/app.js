@@ -5,7 +5,8 @@
  *   state.js      状态本体 + 本地持久化
  *   derived.js    派生只读数据（computed）
  *   utils.js      toast / money / 乐观同步 push
- *   bootstrap.js  启动拉取全量快照
+ *   bootstrap.js  启动拉取全量快照（不含房源）
+ *   catalog.js    房源目录：按需加载 + 缓存合并
  *   houses.js     房源（发布/上下架/删除/浏览量）
  *   favorites.js  收藏 / 对比
  *   sale.js       售房 · 购房意向
@@ -21,6 +22,7 @@ export * from './utils.js'
 export * from './state.js'
 export * from './derived.js'
 export * from './bootstrap.js'
+export * from './catalog.js'
 export * from './houses.js'
 export * from './favorites.js'
 export * from './sale.js'

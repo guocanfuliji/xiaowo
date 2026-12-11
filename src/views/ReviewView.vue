@@ -1,15 +1,28 @@
 <script setup>
 /** 评价与信用：信用分构成 + 我的评价 + 待评价房源 */
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import CharAvatar from '@/components/CharAvatar.vue'
 import EmptyState from '@/components/EmptyState.vue'
-import { state, houseById, charOf, addReview, money, toast } from '@/stores/app.js'
+import { state, houseById, charOf, addReview, money, toast, ensureHouses, loadHouses } from '@/stores/app.js'
 
 const router = useRouter()
 
 const mine = computed(() => state.reviews.filter((r) => r.authorId === state.user.charId))
 const reviewedIds = computed(() => mine.value.map((r) => r.houseId))
+
+/** 评分榜：全站按评分取前 5，问列表接口要，别拿缓存硬排 */
+const topRated = ref([])
+
+// 评价列表 / 可评价候选都只存了 house_id → 批量补齐
+onMounted(async () => {
+  await ensureHouses([
+    ...state.reviews.map((r) => r.houseId),
+    ...state.bookings.map((b) => b.houseId),
+    ...state.leases.map((l) => l.houseId)
+  ])
+  topRated.value = (await loadHouses({ sort: 'rating', limit: 5 })).items
+})
 
 /** 可以评价的房源：已完成看房或已租过的房源 */
 const pending = computed(() => {
@@ -50,8 +63,6 @@ function submit() {
   form.content = ''
   form.tags = []
 }
-
-const topRated = computed(() => [...state.houses].sort((a, b) => b.rating - a.rating).slice(0, 5))
 </script>
 
 <template>

@@ -5,6 +5,7 @@
 import { Api } from '@/api/index.js'
 import { net } from '@/api/client.js'
 import { state } from './state.js'
+import { resetHouseCache, siteCounts } from './catalog.js'
 import { loadAuctions } from './auction.js'
 import { toast } from './utils.js'
 
@@ -12,7 +13,14 @@ export async function bootstrap() {
   try {
     const data = await Api.bootstrap()
     if (data.user) state.user = data.user
-    if (Array.isArray(data.houses)) state.houses = data.houses
+    // 快照不再带房源：清掉本地缓存（可能是本地种子或上次会话留下的），
+    // 由各页面按需加载（见 stores/catalog.js）。旧后端仍下发 houses 时保持兼容。
+    if (data.houseCounts) {
+      resetHouseCache()
+      Object.assign(siteCounts, data.houseCounts)
+    } else if (Array.isArray(data.houses)) {
+      state.houses = data.houses
+    }
     if (Array.isArray(data.leases)) state.leases = data.leases
     if (Array.isArray(data.bills)) state.bills = data.bills
     if (Array.isArray(data.bookings)) state.bookings = data.bookings

@@ -1,14 +1,17 @@
 <script setup>
 /** 买房专区：二手房挂牌列表（与租房共用 HouseCard，只是价格口径换成总价） */
-import { computed, reactive } from 'vue'
+import { computed, reactive, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import HouseCard from '@/components/HouseCard.vue'
 import EmptyState from '@/components/EmptyState.vue'
-import { state, money, saleHouses } from '@/stores/app.js'
+import { state, money, saleHouses, loadHouses } from '@/stores/app.js'
 import { DISTRICTS } from '@/data/seed.js'
 
 const router = useRouter()
 const f = reactive({ district: '', maxPrice: 200, rooms: '', sort: 'recommend' })
+
+// 在售房源按需拉（快照不再下发全量房源）；二手房数量远小于租房，本地筛选足够
+onMounted(() => loadHouses({ trade: 'sale', limit: 60 }))
 
 const SORTS = [
   { v: 'recommend', t: '综合推荐' },

@@ -1,17 +1,26 @@
 <script setup>
 /** 我的租约：当前租约 / 待签约 / 历史记录 */
-import { computed, ref } from 'vue'
+import { computed, ref, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import CharAvatar from '@/components/CharAvatar.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import {
-  state, houseById, charOf, activeLease, signLease, terminateLease, money, toast
+  state, houseById, charOf, activeLease, signLease, terminateLease, money, toast,
+  ensureHouses, countHouses
 } from '@/stores/app.js'
 
 const router = useRouter()
 const tab = ref('current')
 
+// 租约只存 house_id：房源按需补齐（快照不再下发全量房源）
+onMounted(() => ensureHouses(state.leases.map((l) => l.houseId)))
+
 const current = computed(() => activeLease.value)
+/** 房东名下在租房源数：只问后端要总数，不为一个数字把整张表拉下来 */
+const ownerHouseCount = ref(0)
+watch(() => current.value?.ownerId, async (id) => {
+  ownerHouseCount.value = id ? await countHouses({ owner: id, trade: 'rent' }) : 0
+}, { immediate: true })
 /** 租约可能同时出现在房东和租客的列表里，续租/退租只有租客能发起 */
 const isTenant = (l) => !!l && l.tenantId === state.user.charId
 const pending = computed(() => state.leases.filter((l) => l.status === 'pending'))
@@ -102,7 +111,7 @@ function renew(l) {
             </div>
           </div>
           <div class="host-stats">
-            <div><b>{{ state.houses.filter(h => h.ownerId === current.ownerId).length }}</b><i>在租房源</i></div>
+            <div><b>{{ ownerHouseCount }}</b><i>在租房源</i></div>
             <div><b>{{ houseById(current.houseId)?.rating }}</b><i>房源评分</i></div>
             <div><b>98%</b><i>回复率</i></div>
           </div>

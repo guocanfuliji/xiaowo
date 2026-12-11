@@ -1,14 +1,17 @@
 <script setup>
 /** 我的收藏 */
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import HouseCard from '@/components/HouseCard.vue'
 import EmptyState from '@/components/EmptyState.vue'
-import { state, favHouses, toggleFav, clearFavorites, money } from '@/stores/app.js'
+import { state, favHouses, clearFavorites, ensureHouses } from '@/stores/app.js'
 
 const router = useRouter()
 const tab = ref('all')
 const sort = ref('default')
+
+// 收藏表只存 house_id：进页面按 id 批量补齐（快照不再下发全量房源）
+onMounted(() => ensureHouses(state.favorites))
 
 const list = computed(() => {
   let arr = [...favHouses.value]

@@ -1,11 +1,12 @@
 <script setup>
 /** 预约看房：提交预约 + 我的预约管理 */
-import { reactive, ref, computed, onMounted } from 'vue'
+import { reactive, ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import SvgIcon from '@/components/SvgIcon.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import {
-  state, houseById, charOf, addBooking, setBookingStatus, pendingBookings, money, toast
+  state, houseById, charOf, addBooking, setBookingStatus, pendingBookings, money, toast,
+  loadHouses, ensureHouses, ensureHouse
 } from '@/stores/app.js'
 
 const route = useRoute()
@@ -15,14 +16,21 @@ const f = reactive({ houseId: '', date: '', time: '10:00', note: '' })
 const TIMES = ['09:30', '10:00', '11:00', '14:00', '14:30', '16:00', '18:30']
 const tab = ref('all')
 
-onMounted(() => {
+/** 可预约房源来自列表接口（快照不再下发全量房源） */
+const candidates = ref([])
+
+onMounted(async () => {
   if (route.query.house) f.houseId = String(route.query.house)
   const t = new Date()
   t.setDate(t.getDate() + 1)
   f.date = t.toISOString().slice(0, 10)
+  await ensureHouses(state.bookings.map((b) => b.houseId))
+  candidates.value = (await loadHouses({ notStatus: 'pending' })).items
 })
 
-const candidates = computed(() => state.houses.filter((h) => h.status !== 'pending'))
+// 从房源详情页跳过来时，那一套也可能不在候选列表里
+watch(() => f.houseId, (id) => { if (id) ensureHouse(id) }, { immediate: true })
+
 const preview = computed(() => houseById(f.houseId))
 const previewOwner = computed(() => (preview.value ? charOf(preview.value.ownerId) : null))
 

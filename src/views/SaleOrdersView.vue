@@ -1,16 +1,21 @@
 <script setup>
 /** 购房意向：卖家收到的 / 买家提交的，两个视角共用一套卡片 */
-import { computed, ref } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import EmptyState from '@/components/EmptyState.vue'
 import {
   state, money, charOf, INTENT_TEXT,
   mySaleIntents, receivedSaleIntents,
-  acceptSaleIntent, rejectSaleIntent, cancelSaleIntent
+  acceptSaleIntent, rejectSaleIntent, cancelSaleIntent, ensureHouses
 } from '@/stores/app.js'
 
 const router = useRouter()
 const role = ref('received')
+
+// 意向只引用了 house_id：买卖双方视角里出现的房源一次性补齐
+onMounted(() => {
+  ensureHouses([...mySaleIntents.value, ...receivedSaleIntents.value].map((i) => i.houseId))
+})
 
 const list = computed(() => (role.value === 'received' ? receivedSaleIntents.value : mySaleIntents.value))
 const pendingCount = computed(() => receivedSaleIntents.value.filter((i) => i.status === 'pending').length)

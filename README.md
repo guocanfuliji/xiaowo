@@ -130,9 +130,9 @@ DDL 见 `server/db/schema.mysql.sql` 与 `server/db/schema.sqlite.sql`。
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | GET | `/health` | 健康检查：驱动、连接串、房源数、运行时长 |
-| GET | `/bootstrap` | 全量快照（用户/房源/租约/账单/预约/消息/好友/评价/动态/收藏/装修） |
-| GET | `/houses` | 房源列表，筛选：`district` `type` `trade=rent\|sale` `status` `notStatus`（逗号分隔，如 `pending`）`tag` `featured=1` `q`（标题/地址/描述/标签/街区名/房型名/房东名）`minPrice` `maxPrice` `rooms` `sort`（`recommend` `priceAsc` `priceDesc` `areaDesc` `newest` `rating`）；分页：`limit`（1–60，不传=全量）`offset`，响应额外带 `total` `hasMore` |
-| GET | `/houses/counts` | 首页顶部数字：`{ rent, sale }` |
+| GET | `/bootstrap` | 启动快照（用户/租约/账单/预约/消息/好友/评价/动态/收藏/装修 + `houseCounts`）；**不含房源数组**，首屏体积与房源总量解耦 |
+| GET | `/houses` | 房源列表，筛选：`ids`（逗号分隔，按 id 批量取）`owner`（房东 charId）`district` `type` `trade=rent\|sale` `status` `notStatus`（逗号分隔，如 `pending`）`tag` `featured=1` `q`（标题/地址/描述/标签/街区名/房型名/房东名）`minPrice` `maxPrice` `rooms` `sort`（`recommend` `priceAsc` `priceDesc` `areaDesc` `newest` `rating`）；分页：`limit`（1–60，不传=全量）`offset`，响应额外带 `total` `hasMore` |
+| GET | `/houses/counts` | 全站房源统计：`{ total, rent, sale }` |
 | GET | `/houses/:id` | 房源详情 |
 | POST | `/houses` | 发布房源（必填 title/address/price/area；出租另需 availableFrom，出售 `trade=sale` 时校验跳过） |
 | PATCH | `/houses/:id` | 更新房源（状态、价格、标签等白名单字段） |
@@ -334,7 +334,7 @@ WHERE id = ? AND status = 'live' AND end_at > ?
 
 ## 数据流
 
-1. 启动时 `main.js` 先 `await bootstrap()` 拉全量快照，再挂载 Vue（后端不可用则用本地缓存 + 种子数据，进入离线演示模式）。
+1. 启动时 `main.js` 先 `await bootstrap()` 拉启动快照，再挂载 Vue（后端不可用则用本地缓存 + 种子数据，进入离线演示模式）。快照**不含房源**：列表页自己分页拉、详情页按 id 拉、账单/租约等按 ids 批量补齐（`src/stores/catalog.js`）。
 2. 所有写操作都是**本地乐观更新 + 后台同步**：界面立即响应，`fetch` 成功后落库；失败会 toast 提示并回滚关键项（如预约冲突）。
 3. 装修方案 400ms 防抖后整体 `PUT /decor`，避免拖拽时刷接口。
 4. `localStorage` 只做离线缓存（`xiaowo-state-v2`）与界面偏好（`xiaowo-ui-v2`），数据以数据库为准。

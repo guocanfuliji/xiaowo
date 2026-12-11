@@ -1,10 +1,10 @@
 <script setup>
 /** 比奇堡地图找房：地图 + pin + 房源列表联动 */
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import SvgIcon from '@/components/SvgIcon.vue'
 import AmapPanel from '@/components/AmapPanel.vue'
-import { state, charOf, houseById, money } from '@/stores/app.js'
+import { charOf, houseById, money, loadHouses } from '@/stores/app.js'
 import { DISTRICTS, HOUSE_TYPES, placeHouses } from '@/data/seed.js'
 import EmptyState from '@/components/EmptyState.vue'
 
@@ -15,16 +15,23 @@ const router = useRouter()
 const activeId = ref('')
 const filter = ref({ district: '', type: '', max: 6000 })
 
+// 地图要看全量，自己拉一页（快照不再下发房源）；地图页超过 60 个点也没法看
+const all = ref([])
+onMounted(async () => {
+  all.value = (await loadHouses({ notStatus: 'pending', limit: 60 })).items
+})
+
+/** 槽位按 id 稳定排序后计算：换顺序会让同一个房源在地图上跳位置 */
+const placed = computed(() => placeHouses([...all.value].sort((a, b) => String(a.id).localeCompare(String(b.id)))))
+
 const pins = computed(() => {
-  const list = state.houses.filter((h) => {
+  const list = all.value.filter((h) => {
     if (h.status === 'pending') return false
     if (filter.value.district && h.district !== filter.value.district) return false
     if (filter.value.type && h.type !== filter.value.type) return false
     return h.price <= filter.value.max
   })
-  // 用全量房源算槽位，筛选后同一个房源不会跳位置
-  const placed = placeHouses(state.houses.filter((h) => h.status !== 'pending'))
-  return list.map((h) => placed.find((p) => p.id === h.id) || h)
+  return list.map((h) => placed.value.find((p) => p.id === h.id) || h)
 })
 const active = computed(() => houseById(activeId.value))
 const activeOwner = computed(() => (active.value ? charOf(active.value.ownerId) : null))

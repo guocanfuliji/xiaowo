@@ -8,11 +8,14 @@ import { houseById } from './derived.js'
 import { pushMessage } from './social.js'
 import { toast, push } from './utils.js'
 
-export function publishHouse(payload) {
+/**
+ * 发布房源。
+ * 改成 async 的原因：id 以前用 `state.houses.length` 拼，缓存不再是全量后必然撞号，
+ * 所以在线时等后端生成 id 再跳详情页；离线/后端不可用才退回本地临时 id。
+ */
+export async function publishHouse(payload) {
   const trade = payload.trade === 'sale' ? 'sale' : 'rent'
-  const id = (trade === 'sale' ? 'HS' : 'H') + (1000 + state.houses.length + Math.floor(Math.random() * 900))
   const house = {
-    id,
     title: payload.title,
     type: payload.type,
     trade,
@@ -44,11 +47,25 @@ export function publishHouse(payload) {
     y: 20 + Math.round(Math.random() * 60),
     desc: payload.desc
   }
-  state.houses.unshift(house)
-  push(Api.houses.create(house), '发布房源')
-  pushMessage('system', '房源发布成功', `你的${trade === 'sale' ? '出售' : '出租'}房源「${house.title}」已通过审核并上架。`)
-  toast(trade === 'sale' ? '房源已挂牌出售！' : '房源发布成功！')
-  return house
+  const done = (row) => {
+    state.houses.unshift(row)
+    pushMessage('system', '房源发布成功', `你的${trade === 'sale' ? '出售' : '出租'}房源「${row.title}」已通过审核并上架。`)
+    toast(trade === 'sale' ? '房源已挂牌出售！' : '房源发布成功！')
+    return row
+  }
+
+  if (!net.online) {
+    // 离线演示模式：本地造一个 id，等联网后随同步补录
+    return done({ ...house, id: (trade === 'sale' ? 'HS' : 'H') + Date.now().toString(36).toUpperCase() })
+  }
+
+  try {
+    const saved = await Api.houses.create(house)
+    return done({ ...house, ...saved })
+  } catch (e) {
+    toast(`发布失败：${e.message}`, 'warn')
+    return null
+  }
 }
 
 export function updateHouseStatus(id, status) {

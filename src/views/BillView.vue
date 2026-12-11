@@ -1,11 +1,16 @@
 <script setup>
 /** 账单与支付：待付清单 + 支付方式 + 支出统计 + 自定义记账 */
-import { computed, ref, reactive } from 'vue'
+import { computed, ref, reactive, onMounted } from 'vue'
 import SvgIcon from '@/components/SvgIcon.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import {
-  state, houseById, money, payBill, addBill, unpaidBills, totalUnpaid, toast
+  state, houseById, ensureHouses, money, payBill, addBill, unpaidBills, totalUnpaid, toast
 } from '@/stores/app.js'
+
+// 账单/租约里只存了 house_id，房源本身按需补齐（快照不再下发全量房源）
+onMounted(() => {
+  ensureHouses([...state.bills.map((b) => b.houseId), ...state.leases.map((l) => l.houseId)])
+})
 
 const tab = ref('unpaid')
 const method = ref('贝壳支付')
@@ -52,9 +57,12 @@ const monthly = computed(() => {
 const custom = reactive({ type: '水电', amount: 0, due: '', houseId: '' })
 function addCustom() {
   if (!(Number(custom.amount) > 0)) return toast('请输入正确的金额', 'warn')
+  // 选一个真实存在的房源来挂账：优先租约里的，其次缓存里任意一条
+  const fallback = state.leases[0]?.houseId || state.houses[0]?.id || ''
+  if (!fallback) return toast('还没有可关联的房源，先去发布或收藏一套', 'warn')
   addBill({
     leaseId: 'L2001',
-    houseId: custom.houseId || (houseById(state.leases[0]?.houseId)?.id || state.houses[0].id),
+    houseId: custom.houseId || fallback,
     type: custom.type,
     amount: Number(custom.amount),
     due: custom.due || new Date().toISOString().slice(0, 10),

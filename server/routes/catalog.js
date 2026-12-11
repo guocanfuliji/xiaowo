@@ -40,7 +40,10 @@ router.get('/bootstrap', async (req, res, next) => {
     const uid = currentUserId(req)
     const charId = await currentUserCharId(req)
     const [userRow] = [await db.get('SELECT * FROM users WHERE id = ?', [uid])]
-    const houses = rowsToObjs('houses', await db.all('SELECT * FROM houses ORDER BY created_at DESC, id DESC'))
+    // 房源不再随快照下发：全量下发会让首屏体积随房源总量线性增长。
+    // 列表页自己分页拉，详情页按 id 拉，引用型页面按 ids 批量补齐（见前端 stores/catalog.js）。
+    // 这里只给统计值，够首页/设置页显示「共 N 套」。
+    const houseCounts = await countHouses()
     // 租约 / 账单 / 预约 / 消息都按当前账号过滤：没有这一步，任何账号登录都能看到别人的租金和私信
     const leases = rowsToObjs('leases', await db.all(
       'SELECT * FROM leases WHERE tenant_id = ? OR owner_id = ?', [charId, charId]
@@ -69,7 +72,7 @@ router.get('/bootstrap', async (req, res, next) => {
       ok: true,
       data: {
         user: userRow ? stripUser(rowToObj('users', userRow)) : { ...DEMO_USER },
-        houses,
+        houseCounts,
         leases,
         bills,
         bookings,
@@ -80,7 +83,7 @@ router.get('/bootstrap', async (req, res, next) => {
         favorites: favRows.map((r) => r.house_id || r.HOUSE_ID),
         saleIntents: rowsToObjs('sale_intents', saleIntentRows),
         decor: decorRow ? rowToObj('decor_state', decorRow) : { theme: DEMO_DECOR.theme, placed: DEMO_DECOR.placed },
-        meta: { dialect: db.dialect, houses: houses.length, servedAt: new Date().toISOString() }
+        meta: { dialect: db.dialect, houses: houseCounts.total, servedAt: new Date().toISOString() }
       }
     })
   } catch (e) { next(e) }
@@ -105,15 +108,19 @@ const ORDER_MAP = {
  * 本地 filter 之后再 slice 是「假分页」：数据一多照样全表传输。
  */
 function buildHouseFilter(query = {}) {
-  const { district, type, trade, status, notStatus, rooms, maxPrice, minPrice, tag, featured, q } = query
+  const { district, type, trade, status, notStatus, rooms, maxPrice, minPrice, tag, featured, q, ids, owner } = query
   const where = []
   const params = []
   const marks = (n) => new Array(n).fill('?').join(',')
-  const inClause = (col, ids) => {
-    if (!ids.length) return
-    where.push(`${col} IN (${marks(ids.length)})`)
-    params.push(...ids)
+
+  // 批量按 id 取：收藏 / 账单 / 租约这类只存了 house_id 的地方，用它按需补齐
+  // 传了 ids 却解析出空集 → 明确返回空，而不是「不加条件」变成全表
+  if (ids !== undefined) {
+    const list = String(ids).split(',').map((s) => s.trim()).filter(Boolean).slice(0, MAX_LIMIT)
+    if (!list.length) where.push('1 = 0')
+    else { where.push(`id IN (${marks(list.length)})`); params.push(...list) }
   }
+  if (owner) { where.push('owner_id = ?'); params.push(owner) }
 
   if (district) { where.push('district = ?'); params.push(district) }
   if (type) { where.push('type = ?'); params.push(type) }
@@ -185,18 +192,25 @@ router.get('/houses', async (req, res, next) => {
   } catch (e) { next(e) }
 })
 
-/** 首页顶部两个数字（可租房源 / 在售房源）：不随筛选变化，前端只在进入页面时取一次 */
+/** 首页顶部两个数字（可租房源 / 在售房源）与总房源数：不随筛选变化 */
+export async function countHouses() {
+  const row = await db.get(
+    `SELECT COUNT(*) AS total,
+            SUM(CASE WHEN trade = 'rent' AND status <> 'pending' THEN 1 ELSE 0 END) AS rent,
+            SUM(CASE WHEN trade = 'sale' AND status = 'available' THEN 1 ELSE 0 END) AS sale
+       FROM houses`
+  )
+  const num = (v) => Number(v ?? 0)
+  return {
+    total: num(row?.total ?? row?.TOTAL),
+    rent: num(row?.rent ?? row?.RENT),
+    sale: num(row?.sale ?? row?.SALE)
+  }
+}
+
 router.get('/houses/counts', async (req, res, next) => {
   try {
-    const rent = await db.get("SELECT COUNT(*) AS cnt FROM houses WHERE trade = 'rent' AND status <> 'pending'")
-    const sale = await db.get("SELECT COUNT(*) AS cnt FROM houses WHERE trade = 'sale' AND status = 'available'")
-    res.json({
-      ok: true,
-      data: {
-        rent: Number(rent?.cnt ?? rent?.CNT ?? 0),
-        sale: Number(sale?.cnt ?? sale?.CNT ?? 0)
-      }
-    })
+    res.json({ ok: true, data: await countHouses() })
   } catch (e) { next(e) }
 })
 

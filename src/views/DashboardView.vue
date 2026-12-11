@@ -5,11 +5,15 @@ import { useRouter } from 'vue-router'
 import SvgIcon from '@/components/SvgIcon.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import { HOUSE_TYPES } from '@/data/seed.js'
-import { state, myHouses, charOf, money, houseById, stats, loadStats } from '@/stores/app.js'
+import { state, myHouses, money, stats, loadStats, ensureMyHouses } from '@/stores/app.js'
 
 const router = useRouter()
 
-onMounted(loadStats)
+// 看板的房源排行/收入都基于「我的房源」，按需拉一次；统计仍走后端聚合
+onMounted(async () => {
+  await ensureMyHouses()
+  loadStats()
+})
 
 const typeName = (id) => (HOUSE_TYPES.find((t) => t.id === id) || {}).name || id
 

@@ -3,7 +3,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import SvgIcon from '@/components/SvgIcon.vue'
-import { state, ui, net, resetAll, reloadFromServer, toast } from '@/stores/app.js'
+import { state, ui, net, resetAll, reloadFromServer, toast, siteCounts, loadSiteCounts } from '@/stores/app.js'
 import { loggedIn, logout, changePassword } from '@/stores/auth.js'
 import { Api } from '@/api/index.js'
 
@@ -19,7 +19,11 @@ const health = ref(null)
 const syncing = ref(false)
 const lastSync = ref('')
 
-onMounted(checkHealth)
+onMounted(() => {
+  checkHealth()
+  // 房源总数走统计接口（快照只带一个初始值，避免设置页显示 0）
+  loadSiteCounts()
+})
 
 async function checkHealth() {
   try {
@@ -80,7 +84,7 @@ function confirmReset() {
 }
 
 const keys = computed(() => [
-  { k: '房源数据', v: state.houses.length + ' 套' },
+  { k: '房源数据', v: siteCounts.total + ' 套' },
   { k: '收藏', v: state.favorites.length + ' 条' },
   { k: '预约', v: state.bookings.length + ' 条' },
   { k: '账单', v: state.bills.length + ' 条' },

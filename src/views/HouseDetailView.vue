@@ -5,9 +5,11 @@ import { useRoute, useRouter } from 'vue-router'
 import SvgIcon from '@/components/SvgIcon.vue'
 import CharAvatar from '@/components/CharAvatar.vue'
 import HouseCard from '@/components/HouseCard.vue'
+import EmptyState from '@/components/EmptyState.vue'
 import {
   state, charOf, houseById, visitHouse, isFav, toggleFav,
-  isCompare, toggleCompare, addBooking, addReview, money, toast, submitSaleIntent
+  isCompare, toggleCompare, addBooking, addReview, money, toast, submitSaleIntent,
+  ensureHouse, loadHouses, countHouses
 } from '@/stores/app.js'
 import { DISTRICTS, HOUSE_TYPES, TAGS, typeImg, placeHouses } from '@/data/seed.js'
 import AmapPanel from '@/components/AmapPanel.vue'
@@ -46,7 +48,35 @@ const activePhoto = computed(() => {
   const t = HOUSE_TYPES.find((x) => x.id === (activeType.value || house.value?.type))
   return (t && t.img) || typeImg(house.value?.type)
 })
-onMounted(() => visitHouse(id.value))
+
+/**
+ * 详情数据按需拉：快照不再下发房源，缓存里可能只有列表卡片字段（甚至没有）。
+ * force=true 是为了拿最新的状态/浏览量；顺带把「同街区」「房东其它房源」也拉回来。
+ */
+const loading = ref(true)
+const ownerTotal = ref(0)   // 房东名下房源数：问后端要总数，不靠缓存估算
+let loadSeq = 0
+
+async function loadDetail() {
+  const mine = ++loadSeq
+  const target = id.value
+  loading.value = true
+  const h = await ensureHouse(target, { force: true })
+  if (mine !== loadSeq) return
+  loading.value = false
+  if (!h) return
+  const [ownerCount] = await Promise.all([
+    countHouses({ owner: h.ownerId }),
+    loadHouses({ district: h.district, limit: 6 }),
+    loadHouses({ owner: h.ownerId, limit: 6 })
+  ])
+  if (mine !== loadSeq) return
+  ownerTotal.value = ownerCount
+  visitHouse(target)
+}
+onMounted(loadDetail)
+// 从「相似房源」点进另一套时组件会被复用，参数变化要重新拉
+watch(id, (v, old) => { if (v && v !== old) loadDetail() })
 
 const owner = computed(() => (house.value ? charOf(house.value.ownerId) : null))
 const districtName = computed(() => DISTRICTS.find((d) => d.id === house.value?.district)?.name || '')
@@ -102,6 +132,12 @@ function today() { return new Date().toISOString().slice(0, 10) }
 </script>
 
 <template>
+  <!-- 详情靠接口按需拉，加载中和不存在都要有交代 -->
+  <div v-if="loading" class="card" style="padding:48px;text-align:center;color:var(--ink3)">正在加载房源…</div>
+  <EmptyState v-else-if="!house" title="房源不存在或已下架" desc="它可能已被房主删除，去首页看看别的房子。" icon="h-dome">
+    <button class="btn btn--ghost" @click="router.push('/')">回首页</button>
+  </EmptyState>
+
   <div v-if="house">
     <button class="back-btn" @click="router.back()">
       <SvgIcon name="ic-arrow-left" cls="ic" /> 返回
@@ -232,9 +268,9 @@ function today() { return new Date().toISOString().slice(0, 10) }
             </div>
           </div>
           <div class="host-stats">
-            <div><b>{{ state.houses.filter(h => h.ownerId === house.ownerId).length }}</b><i>{{ isSale ? '在售房源' : '在租房源' }}</i></div>
+            <div><b>{{ ownerTotal }}</b><i>{{ isSale ? '在售房源' : '在租房源' }}</i></div>
             <div><b>{{ house.rating }}</b><i>平均评分</i></div>
-            <div><b>{{ ownerHouses.length + 3 }}</b><i>成交记录</i></div>
+            <div><b>{{ ownerTotal ? ownerTotal + 2 : '—' }}</b><i>成交记录</i></div>
           </div>
           <button class="btn btn--primary btn--lg" @click="$router.push('/booking?house=' + house.id)">
             <SvgIcon name="ic-calendar" cls="ic" /> 预约看房

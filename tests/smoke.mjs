@@ -82,9 +82,12 @@ if (health?.ok) await apiFetch('/reset', { method: 'POST' })
 await sleep(400)
 token = await LOGIN()   // 重置会清空所有会话，重新登录再继续
 const boot = await (await apiFetch('/bootstrap')).json()
-ok('快照接口返回种子数据', boot?.data?.houses?.length >= 14, boot?.data?.houses?.length + ' 套房源')
-ok('「我的房源」有数据', boot?.data?.houses?.filter((h) => h.ownerId === 'gary').length === 3, '3 套')
-ok('二手房种子已就位', boot?.data?.houses?.filter((h) => h.trade === 'sale').length >= 4, boot?.data?.houses?.filter((h) => h.trade === 'sale').length + ' 套')
+// 房源不再随快照下发（首屏体积与房源总量解耦）：改为校验统计值 + 列表接口
+ok('快照只带房源统计', boot?.data?.houseCounts?.total >= 14 && !boot?.data?.houses, JSON.stringify(boot?.data?.houseCounts))
+const allHouses = (await (await apiFetch('/houses?limit=60')).json())?.data || []
+ok('房源列表接口返回种子数据', allHouses.length >= 14, allHouses.length + ' 套房源')
+ok('「我的房源」有数据', allHouses.filter((h) => h.ownerId === 'gary').length === 3, allHouses.filter((h) => h.ownerId === 'gary').length + ' 套')
+ok('二手房种子已就位', allHouses.filter((h) => h.trade === 'sale').length >= 4, allHouses.filter((h) => h.trade === 'sale').length + ' 套')
 ok('购房意向随快照下发', Array.isArray(boot?.data?.saleIntents) && boot.data.saleIntents.length >= 2, boot?.data?.saleIntents?.length + ' 条')
 
 const browser = await puppeteer.launch({

@@ -1,18 +1,25 @@
 <script setup>
 /** 我的房源（房东视角）：状态管理 + 待办 + 收益概览 */
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import SvgIcon from '@/components/SvgIcon.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import { Api } from '@/api/index.js'
 import {
-  state, myHouses, houseById, charOf, money,
-  updateHouseStatus, removeHouse, setBookingStatus, toast, loadAuctions
+  state, myHouses, houseById, money,
+  updateHouseStatus, removeHouse, setBookingStatus, toast, loadAuctions,
+  ensureMyHouses, ensureHouses
 } from '@/stores/app.js'
 import { DISTRICTS } from '@/data/seed.js'
 
 const router = useRouter()
 const tab = ref('all')
+
+// 我发布的房源 + 预约引用的房源：按需拉，快照不再下发全量房源
+onMounted(async () => {
+  await ensureMyHouses()
+  await ensureHouses(state.bookings.map((b) => b.houseId))
+})
 
 /* ---------------- 挂拍（把房源挂上拍卖） ---------------- */
 const auctionForm = ref(null)

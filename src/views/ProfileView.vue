@@ -1,11 +1,20 @@
 <script setup>
 /** 个人中心：身份切换 + 资料编辑 + 数据统计 */
-import { reactive, computed, ref } from 'vue'
+import { reactive, computed, ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import CharAvatar from '@/components/CharAvatar.vue'
-import { state, me, myAvatar, CHARS, AVATARS, switchChar, setAvatar, uploadAvatar, updateUser, toast, money } from '@/stores/app.js'
+import { state, me, myAvatar, CHARS, AVATARS, switchChar, setAvatar, uploadAvatar, updateUser, toast, money, ensureHouses } from '@/stores/app.js'
 
 const router = useRouter()
+
+// 足迹（预约/租过/收藏）只存了 house_id → 批量补齐
+onMounted(() => {
+  ensureHouses([
+    ...state.bookings.map((b) => b.houseId),
+    ...state.leases.map((l) => l.houseId),
+    ...state.favorites
+  ])
+})
 
 /** 头像上传 */
 const avatarInput = ref(null)

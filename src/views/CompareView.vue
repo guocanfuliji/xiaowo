@@ -1,14 +1,20 @@
 <script setup>
 /** 房源对比：最多 3 套横向对比 */
-import { computed, ref } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import SvgIcon from '@/components/SvgIcon.vue'
 import EmptyState from '@/components/EmptyState.vue'
-import { state, compareHouses, charOf, toggleCompare, money } from '@/stores/app.js'
+import { state, compareHouses, charOf, toggleCompare, money, ensureHouses, loadHouses } from '@/stores/app.js'
 import { DISTRICTS, HOUSE_TYPES } from '@/data/seed.js'
 
 const router = useRouter()
 const adding = ref('')
+
+// 对比列里的房源 + 「再看看」候选：都按需拉（快照不再下发全量房源）
+onMounted(async () => {
+  await ensureHouses(state.compare)
+  await loadHouses({ notStatus: 'pending', limit: 60 })
+})
 
 const others = computed(() => state.houses.filter((h) => !state.compare.includes(h.id) && h.trade !== 'sale'))
 
