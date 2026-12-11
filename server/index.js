@@ -95,6 +95,10 @@ if (fs.existsSync(dist)) {
 
 /* ---------- 统一错误处理 ---------- */
 app.use((err, req, res, next) => {
+  // body-parser 的体积超限（raw/json 都算）：回一个用户能看懂的上传提示，别让前端拿到 500
+  if (err.type === 'entity.too.large' || err.status === 413) {
+    return res.status(413).json({ ok: false, error: '图片不能超过 5MB，请压缩后再上传' })
+  }
   console.error('[api error]', req.method, req.originalUrl, '-', err.message)
   res.status(500).json({ ok: false, error: err.message })
 })

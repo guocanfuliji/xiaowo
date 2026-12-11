@@ -27,6 +27,9 @@ ENV NODE_ENV=production \
 ENV DEMO_PASSWORD=123456
 WORKDIR /app
 
+# sharp 在 alpine(musl) 上需要 glibc 兼容层
+RUN apk add --no-cache libc6-compat
+
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 
@@ -37,7 +40,7 @@ COPY src/data ./src/data
 COPY --from=build /app/dist ./dist
 
 # 容器内用非 root 跑；server 目录可写（SQLite 模式会把库文件落在这里）
-RUN mkdir -p /app/server/data && chown -R node:node /app
+RUN mkdir -p /app/server/data/uploads && chown -R node:node /app
 USER node
 
 EXPOSE 3001

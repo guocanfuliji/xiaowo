@@ -176,6 +176,21 @@ DDL 见 `server/db/schema.mysql.sql` 与 `server/db/schema.sqlite.sql`。
 | POST | `/auctions/:id/bids` | 出价：`{ price }`，门槛 = 当前价 + 最小加价（无人出价时为起拍价） |
 | POST | `/houses/:id/auctions` | 房主挂拍：`{ startPrice, step, deposit, hours }` |
 | POST | `/auctions/:id/cancel` | 房主撤回（仅限尚无人出价） |
+| POST | `/upload` | 图片上传（multipart 的 `file` 字段）：5MB 内，服务端重编码为 webp，返回 `{ url, width, height, bytes }` |
+| GET | `/uploads/:name` | 上传产物静态访问（后端托管，不进构建产物） |
+
+---
+
+## 图片上传与压缩
+
+房屋实拍图与自定义头像共用一个上传接口，**不存原图**——服务端用 sharp 重编码后再落盘。
+
+- **输入校验**：MIME 白名单 + 文件头魔数（改后缀伪装直接拒）+ 5MB 上限 + 5000 万像素上限（挡「小文件解压成巨图」的炸弹）
+- **重编码**：最长边压到 1600px（小图不放大）、转 webp 质量 82、按 EXIF 方向旋正后丢弃 EXIF/GPS（顺手解决「拍照带定位」的隐私问题）
+- **GIF**：逐帧转 animated webp；若转出来比原图还大则保留原图（调色板少的动图会出现这种情况）
+- **实测**：4000×3000 / 4.50MB 的 JPEG → 1600×1200 / 0.55MB，**只有原图的 12.3%**
+- **文件回收**：删房源、换头像会连带删掉被弃用的文件；启动时清理孤儿行，`/reset` 全量回收无引用图片
+- **校验防线**：上传地址必须形如 `/uploads/<16位hex>.webp`，`/uploads/../../etc/passwd` 这类一律 400
 
 ---
 
