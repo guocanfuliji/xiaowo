@@ -18,6 +18,11 @@ export default defineConfig({
       '/api': {
         target: 'http://127.0.0.1:3001',
         changeOrigin: true
+      },
+      // 上传的图片（房屋实拍图 / 自定义头像）由后端托管，开发时也要代理过来
+      '/uploads': {
+        target: 'http://127.0.0.1:3001',
+        changeOrigin: true
       }
     }
   },

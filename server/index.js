@@ -16,6 +16,7 @@ import { router as community, warmHotRank } from './routes/community.js'
 import { router as sale } from './routes/sale.js'
 import { router as auth } from './routes/auth.js'
 import { router as auction } from './routes/auction.js'
+import { router as upload, UPLOAD_DIR } from './routes/upload.js'
 import { initAuction } from './db/auction.js'
 import { attachUser } from './lib/auth.js'
 import { initRedis, waitForRedis, onRedisReady, getStatus as redisStatus, redis } from './lib/redis.js'
@@ -26,6 +27,11 @@ app.set('trust proxy', config.trustProxy === 'true' ? 1 : (Number(config.trustPr
 // 本地开发默认全放开；线上配 CORS_ORIGIN 就只认这些来源
 app.use(cors(config.corsOrigin.length ? { origin: config.corsOrigin } : undefined))
 app.use(express.json({ limit: '2mb' }))
+
+/* ---------- 上传的文件（房屋实拍图 / 自定义头像）：独立目录，随运行期写入，不进 git ---------- */
+app.use('/uploads', express.static(UPLOAD_DIR))
+// multipart/form-data 用 raw 读成 Buffer，交给 upload 路由自己解析（不引 multer）
+app.use('/api/upload', express.raw({ type: 'multipart/form-data', limit: '6mb' }))
 
 /* ---------- 登录态：每个请求解析一次 token，handle 里同步读 req.authUserId ---------- */
 app.use('/api', attachUser)
@@ -72,6 +78,7 @@ app.use('/api', userRouter)
 app.use('/api', community)
 app.use('/api', sale)
 app.use('/api', auction)
+app.use('/api', upload)
 
 app.use('/api', (req, res) => res.status(404).json({ ok: false, error: '接口不存在：' + req.originalUrl }))
 

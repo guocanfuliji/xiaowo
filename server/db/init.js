@@ -94,6 +94,15 @@ export async function ensureColumns() {
   if (!(await hasColumn('users', 'avatar'))) {
     await db.run("ALTER TABLE users ADD COLUMN avatar VARCHAR(32) DEFAULT ''")
     added.push('users.avatar')
+  } else if (db.dialect === 'mysql') {
+    // 老库 avatar 是 VARCHAR(32)，放不下自定义头像的 /uploads/xxx.jpg URL，加宽到 255
+    try { await db.run("ALTER TABLE users MODIFY COLUMN avatar VARCHAR(255) DEFAULT ''") } catch (e) { /* 已加宽则忽略 */ }
+  }
+
+  // 房屋实拍图：上传接口返回的 URL 列表（JSON 数组），空数组表示「没有实拍图，回落主题插画」
+  if (!(await hasColumn('houses', 'images'))) {
+    await db.run("ALTER TABLE houses ADD COLUMN images TEXT DEFAULT '[]'")
+    added.push('houses.images')
   }
 
   // 去掉「贝壳屋」房型：动画里没有对应的实景镜头，剩下五种都有原画截图。

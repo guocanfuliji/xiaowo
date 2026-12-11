@@ -86,6 +86,13 @@ export const Api = {
     update: (patch) => api.patch('/user', patch)
   },
 
+  /** 图片上传（房屋实拍图 / 自定义头像）：multipart，返回 { url } */
+  upload: (file) => {
+    const fd = new FormData()
+    fd.append('file', file)
+    return api.upload(fd)
+  },
+
   community: {
     posts: (q) => api.get('/community/posts' + qs(q)),
     post: (id) => api.get(`/community/posts/${id}`),

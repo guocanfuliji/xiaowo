@@ -25,15 +25,24 @@ const router = useRouter()
 const id = computed(() => route.params.id)
 const house = computed(() => houseById(id.value))
 
-/** 图集：本房型实拍 + 其它房型实拍，点击切换大图 */
+/** 图集：优先展示房主上传的实拍图，其次才是本房型实拍 + 其它房型实拍 */
+const uploadedImages = computed(() => (Array.isArray(house.value?.images) ? house.value.images : []))
 const gallery = computed(() => {
   const own = HOUSE_TYPES.find((t) => t.id === house.value?.type)
   const rest = HOUSE_TYPES.filter((t) => t.id !== house.value?.type && t.img)
   return [own, ...rest].filter((t) => t && t.img).slice(0, 4)
 })
+// 当前选中的「图集项」：上传图用索引字符串区分，房型图用 type id
 const activeType = ref('')
-watch(house, (h) => { if (h) activeType.value = h.type }, { immediate: true })
+watch(house, (h) => {
+  if (!h) return
+  activeType.value = (Array.isArray(h.images) && h.images.length) ? 'img:0' : h.type
+}, { immediate: true })
 const activePhoto = computed(() => {
+  if (activeType.value.startsWith('img:')) {
+    const idx = Number(activeType.value.slice(4))
+    return uploadedImages.value[idx] || null
+  }
   const t = HOUSE_TYPES.find((x) => x.id === (activeType.value || house.value?.type))
   return (t && t.img) || typeImg(house.value?.type)
 })
@@ -139,8 +148,20 @@ function today() { return new Date().toISOString().slice(0, 10) }
             <div class="sub-title">房源描述</div>
             <p style="font-size:13px;line-height:1.85;color:var(--ink2)">{{ house.desc }}</p>
 
-            <div class="sub-title">房型图集</div>
+            <div class="sub-title">{{ uploadedImages.length ? '实拍图集' : '房型图集' }}</div>
             <div style="display:flex;gap:10px;flex-wrap:wrap">
+              <button
+                v-for="(u, i) in uploadedImages"
+                :key="'u' + i"
+                class="theme"
+                :class="{ 'is-on': activeType === 'img:' + i }"
+                style="width:86px;flex-direction:column;gap:4px;padding:6px"
+                :title="'实拍图 ' + (i + 1)"
+                @click="activeType = 'img:' + i"
+              >
+                <img :src="u" alt="" style="width:72px;height:46px;object-fit:cover;border-radius:8px;display:block" />
+                <span style="font-size:10.5px;line-height:1.2">实拍 {{ i + 1 }}</span>
+              </button>
               <button
                 v-for="g in gallery"
                 :key="g.id"

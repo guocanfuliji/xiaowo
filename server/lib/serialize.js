@@ -8,7 +8,7 @@ export const TABLES = {
   houses: [
     'id', 'title', 'type', 'trade', 'svg', 'district', 'address', 'price', 'deposit', 'area', 'rooms', 'halls', 'baths',
     'floor', 'total_floor', 'orientation', 'fit', 'tags', 'facilities', 'owner_id', 'status', 'available_from',
-    'min_lease', 'views', 'rating', 'review_count', 'featured', 'map_x', 'map_y', 'description', 'created_at'
+    'min_lease', 'views', 'rating', 'review_count', 'featured', 'map_x', 'map_y', 'description', 'images', 'created_at'
   ],
   leases: ['id', 'house_id', 'owner_id', 'tenant_id', 'start_date', 'end_date', 'rent', 'deposit', 'pay_cycle', 'status', 'signed_at', 'terms', 'note'],
   bills: ['id', 'lease_id', 'house_id', 'user_id', 'type', 'amount', 'due_date', 'status', 'period', 'paid_at', 'method'],
@@ -51,7 +51,7 @@ export const ALIAS = {
 }
 
 export const JSON_COLS = {
-  houses: ['tags', 'facilities'],
+  houses: ['tags', 'facilities', 'images'],
   leases: ['terms'],
   reviews: ['tags'],
   decor_state: ['placed'],

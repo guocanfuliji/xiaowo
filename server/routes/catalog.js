@@ -152,6 +152,7 @@ router.post('/houses', async (req, res, next) => {
       fit: b.fit || '精装',
       tags: Array.isArray(b.tags) ? b.tags : [],
       facilities: Array.isArray(b.facilities) ? b.facilities : [],
+      images: Array.isArray(b.images) ? b.images : [],
       ownerId: await currentUserCharId(req),
       status: 'available',
       availableFrom: b.availableFrom || '',
@@ -178,7 +179,7 @@ router.patch('/houses/:id', async (req, res, next) => {
     const exist = await db.get('SELECT id FROM houses WHERE id = ?', [req.params.id])
     if (!exist) return res.status(404).json({ ok: false, error: '房源不存在' })
     const allowed = {}
-    for (const k of ['title', 'price', 'deposit', 'area', 'rooms', 'halls', 'baths', 'floor', 'totalFloor', 'orientation', 'fit', 'tags', 'facilities', 'status', 'availableFrom', 'minLease', 'desc', 'featured', 'x', 'y', 'trade']) {
+    for (const k of ['title', 'price', 'deposit', 'area', 'rooms', 'halls', 'baths', 'floor', 'totalFloor', 'orientation', 'fit', 'tags', 'facilities', 'images', 'status', 'availableFrom', 'minLease', 'desc', 'featured', 'x', 'y', 'trade']) {
       if (req.body[k] !== undefined) allowed[k] = req.body[k]
     }
     const u = buildUpdate('houses', allowed, 'id', req.params.id)

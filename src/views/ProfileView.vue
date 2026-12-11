@@ -3,9 +3,23 @@
 import { reactive, computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import CharAvatar from '@/components/CharAvatar.vue'
-import { state, me, myAvatar, CHARS, AVATARS, switchChar, setAvatar, updateUser, toast, money } from '@/stores/app.js'
+import { state, me, myAvatar, CHARS, AVATARS, switchChar, setAvatar, uploadAvatar, updateUser, toast, money } from '@/stores/app.js'
 
 const router = useRouter()
+
+/** 头像上传 */
+const avatarInput = ref(null)
+const uploadingAvatar = ref(false)
+async function onAvatarFile(e) {
+  const file = e.target.files && e.target.files[0]
+  e.target.value = ''
+  if (!file) return
+  if (!file.type.startsWith('image/')) { toast('只能上传图片', 'warn'); return }
+  if (file.size > 5 * 1024 * 1024) { toast('头像不能超过 5MB', 'warn'); return }
+  uploadingAvatar.value = true
+  try { await uploadAvatar(file) } catch (err) { toast(err.message || '上传失败', 'warn') }
+  finally { uploadingAvatar.value = false }
+}
 
 const form = reactive({
   name: state.user.name,
@@ -76,7 +90,7 @@ const footprint = computed(() => {
     <div class="two-col">
       <div class="card">
         <div class="card__title">头像库</div>
-        <div class="card__desc">挑一张脸就行，昵称和身份都不会变（共 {{ AVATARS.length }} 张）</div>
+        <div class="card__desc">挑一张脸，或上传自己的图片（共 {{ AVATARS.length }} 张可选）</div>
         <div class="avatar-picker">
           <button
             v-for="a in AVATARS"
@@ -89,6 +103,10 @@ const footprint = computed(() => {
             <img class="chimg-img" :src="a.img" :alt="a.label" loading="lazy" draggable="false" />
           </button>
         </div>
+        <button class="btn btn--ghost" style="width:100%;margin-top:10px" @click="avatarInput && avatarInput.click()">
+          {{ uploadingAvatar ? '上传中…' : '📷 上传自定义头像（≤5MB）' }}
+        </button>
+        <input ref="avatarInput" type="file" accept="image/*" hidden @change="onAvatarFile" />
         <p style="font-size:12px;color:var(--ink2);margin-top:10px">
           当前头像：<b style="color:var(--sea)">{{ myAvatar ? myAvatar.label : '默认图标' }}</b>
         </p>

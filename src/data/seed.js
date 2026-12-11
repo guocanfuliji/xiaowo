@@ -53,8 +53,14 @@ export const avatarOfChar = (charId) => AVATARS.find((a) => a.charId && a.charId
 /**
  * 解析出该渲染哪张脸：优先用户自己选的，选不到（老数据 / 空值 / 已下架）就退回角色默认。
  * 返回值可能为 null —— 此时调用方回落到 svg 图标。
+ * 支持自定义上传头像：avatarId 形如 /uploads/xxx.jpg 时直接当作图片地址返回。
  */
-export const resolveAvatar = (avatarId, charId) => avatarById(avatarId) || avatarOfChar(charId) || null
+export const resolveAvatar = (avatarId, charId) => {
+  if (typeof avatarId === 'string' && avatarId.startsWith('/uploads/')) {
+    return { id: avatarId, charId: '', img: avatarId, label: '自定义头像' }
+  }
+  return avatarById(avatarId) || avatarOfChar(charId) || null
+}
 
 /** 房屋外观（对应 SVG symbol h-*） */
 export const HOUSE_TYPES = [

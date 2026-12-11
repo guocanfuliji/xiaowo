@@ -1,13 +1,19 @@
 <script setup>
 /** 发布房源：表单 + 实时预览 + 发布贴士 */
-import { reactive, computed, onMounted, watch } from 'vue'
+import { reactive, computed, onMounted, watch, ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import SvgIcon from '@/components/SvgIcon.vue'
 import { publishHouse, money, toast, state } from '@/stores/app.js'
+import { Api } from '@/api/index.js'
 import { DISTRICTS, HOUSE_TYPES, TAGS, FACILITIES, SALE_TAGS } from '@/data/seed.js'
 
 const router = useRouter()
 const route = useRoute()
+
+/** 实拍图上传：本地已上传成功的图片 URL 列表 */
+const images = ref([])
+const uploading = ref(false)
+const fileInput = ref(null)
 
 const f = reactive({
   trade: 'rent',
@@ -59,8 +65,36 @@ function submit() {
     toast('还有 ' + Object.keys(errors.value).length + ' 项信息待完善', 'warn')
     return
   }
-  const h = publishHouse({ ...f, svg: svg.value, tags: [...f.tags], facilities: [...f.facilities] })
+  const h = publishHouse({ ...f, svg: svg.value, tags: [...f.tags], facilities: [...f.facilities], images: [...images.value] })
   router.push('/house/' + h.id)
+}
+
+/** 选择图片后逐个上传，成功拿到 URL 才计入 images */
+async function onFilesChange(e) {
+  const files = Array.from(e.target.files || [])
+  e.target.value = '' // 允许重复选同一张
+  if (!files.length) return
+  if (images.value.length + files.length > 9) {
+    toast('最多上传 9 张实拍图', 'warn')
+    return
+  }
+  uploading.value = true
+  try {
+    for (const file of files) {
+      if (!file.type.startsWith('image/')) { toast('只能上传图片', 'warn'); continue }
+      if (file.size > 5 * 1024 * 1024) { toast(`「${file.name}」超过 5MB，已跳过`, 'warn'); continue }
+      const { url } = await Api.upload(file)
+      images.value.push(url)
+    }
+  } catch (e) {
+    toast(e.message || '上传失败', 'warn')
+  } finally {
+    uploading.value = false
+  }
+}
+
+function removeImage(i) {
+  images.value.splice(i, 1)
 }
 
 function fillDemo() {
@@ -218,10 +252,20 @@ onMounted(() => {
           <textarea v-model="f.desc" placeholder="介绍采光、通风、周边、交通等，越详细越容易被租客选中"></textarea>
         </div>
 
-        <div class="upload">
+        <div class="upload" @click="fileInput && fileInput.click()">
           <SvgIcon name="ic-camera" />
-          <div>上传房屋实拍图（演示环境暂用主题插画代替）</div>
+          <div>{{ uploading ? '上传中…' : '点击上传房屋实拍图（最多 9 张，单张 ≤5MB）' }}</div>
+          <input ref="fileInput" type="file" accept="image/*" multiple hidden @change="onFilesChange" />
         </div>
+        <div v-if="images.length" class="upload-grid">
+          <div v-for="(u, i) in images" :key="u" class="upload-cell">
+            <img :src="u" alt="实拍图" loading="lazy" />
+            <button type="button" class="upload-del" title="移除" @click.stop="removeImage(i)">×</button>
+          </div>
+        </div>
+        <p v-if="!images.length" style="font-size:11.5px;color:var(--ink3);margin-top:8px">
+          不上传实拍图则展示对应房型的主题插画
+        </p>
 
         <button class="btn btn--primary btn--lg" style="margin-top:18px" @click="submit">
           {{ isSale ? '提交并挂牌出售' : '提交并上架' }}

@@ -53,6 +53,9 @@ services:
         # 演示账号密码：构建期注入前端展示，运行期 DEMO_PASSWORD 写入后端，两者要保持一致
         VITE_DEMO_PASSWORD: ${DEMO_PASSWORD:-123456}
     restart: unless-stopped
+    volumes:
+      # 上传的房屋实拍图 / 自定义头像：必须持久化，否则容器重建后图片全丢（数据库里只剩死链）
+      - uploads:/app/server/data/uploads
     depends_on:
       db:
         condition: service_healthy
@@ -88,3 +91,4 @@ services:
 volumes:
   dbdata:
   cachedata:
+  uploads:

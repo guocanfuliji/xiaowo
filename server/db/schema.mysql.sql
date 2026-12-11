@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS users (
   member        VARCHAR(32)  DEFAULT '珊瑚会员',
   joined_at     VARCHAR(16)  DEFAULT '',
   verified      TINYINT      DEFAULT 0,
-  avatar        VARCHAR(32)  DEFAULT '',
+  avatar        VARCHAR(255) DEFAULT '',
   password_hash VARCHAR(128) DEFAULT '',
   created_at    VARCHAR(32)  DEFAULT ''
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -54,6 +54,7 @@ CREATE TABLE IF NOT EXISTS houses (
   map_x          INT           DEFAULT 50,
   map_y          INT           DEFAULT 50,
   description    TEXT,
+  images         TEXT,
   created_at     VARCHAR(32)   DEFAULT '',
   INDEX idx_house_district (district),
   INDEX idx_house_owner (owner_id),

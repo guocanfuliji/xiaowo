@@ -63,5 +63,25 @@ export const api = {
   post: (p, b) => request(p, { method: 'POST', body: b ?? {} }),
   patch: (p, b) => request(p, { method: 'PATCH', body: b ?? {} }),
   put: (p, b) => request(p, { method: 'PUT', body: b ?? {} }),
-  del: (p) => request(p, { method: 'DELETE' })
+  del: (p) => request(p, { method: 'DELETE' }),
+  /** multipart 上传：body 是 FormData，不能手动设 Content-Type（浏览器要自己带 boundary） */
+  upload: async (formData) => {
+    const headers = {}
+    if (session.token) headers.Authorization = 'Bearer ' + session.token
+    let res
+    try {
+      res = await fetch(BASE + '/upload', { method: 'POST', headers, body: formData })
+    } catch (e) {
+      net.online = false
+      net.error = '无法连接后端服务'
+      throw new Error('无法连接后端服务，请确认 npm run server 已启动')
+    }
+    let json = null
+    try { json = await res.json() } catch (e) { /* 非 JSON */ }
+    if (res.status === 401 && session.token) setToken('')
+    if (!res.ok || !json || json.ok === false) {
+      throw new Error((json && json.error) || `上传失败（HTTP ${res.status}）`)
+    }
+    return json.data
+  }
 }

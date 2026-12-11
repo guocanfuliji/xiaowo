@@ -55,6 +55,7 @@ CREATE TABLE IF NOT EXISTS houses (
   map_x          INTEGER DEFAULT 50,
   map_y          INTEGER DEFAULT 50,
   description    TEXT,
+  images         TEXT DEFAULT '[]',
   created_at     TEXT DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_house_district ON houses (district);

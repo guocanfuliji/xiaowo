@@ -304,6 +304,7 @@ export function publishHouse(payload) {
     fit: payload.fit,
     tags: payload.tags || [],
     facilities: payload.facilities || [],
+    images: payload.images || [],
     ownerId: state.user.charId,
     status: 'available',
     availableFrom: payload.availableFrom || '',
@@ -652,6 +653,14 @@ export function setAvatar(avatarId) {
   state.user.avatar = av.id
   push(Api.user.update({ avatar: av.id }), '更换头像')
   toast(`头像已更换：${av.label}`)
+}
+/** 上传自定义头像：拿到 /uploads/xxx 的 URL 后存进 avatar，并同步后端 */
+export async function uploadAvatar(file) {
+  const { url } = await Api.upload(file)
+  state.user.avatar = url
+  push(Api.user.update({ avatar: url }), '上传头像')
+  toast('自定义头像已生效')
+  return url
 }
 export function updateUser(patch) {
   Object.assign(state.user, patch)

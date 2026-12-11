@@ -31,11 +31,17 @@ router.patch('/user', async (req, res, next) => {
       return res.status(400).json({ ok: false, error: '昵称不能为空' })
     }
     if (patch.name !== undefined) patch.name = String(patch.name).trim()
-    // 头像只接受头像库里的 id；空字符串表示「回到角色默认图」
+    // 头像取值分两类：头像库 id（如 spongebob-1）或自定义上传的图片 URL（/uploads/xxx.jpg）
+    // 空字符串表示「回到角色默认图」
     if (patch.avatar !== undefined) {
       patch.avatar = String(patch.avatar || '').trim()
-      if (patch.avatar && !AVATARS.some((a) => a.id === patch.avatar)) {
+      const isUpload = patch.avatar.startsWith('/uploads/')
+      if (patch.avatar && !isUpload && !AVATARS.some((a) => a.id === patch.avatar)) {
         return res.status(400).json({ ok: false, error: '头像不存在' })
+      }
+      // 防过长 / 非法字符：只放行 /uploads/ 前缀且不超长
+      if (isUpload && patch.avatar.length > 255) {
+        return res.status(400).json({ ok: false, error: '头像地址不合法' })
       }
     }
     // 切换角色时同步角色名，避免出现「角色是蟹老板、昵称还是痞老板」的错位
