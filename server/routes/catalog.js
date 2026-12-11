@@ -5,6 +5,10 @@ import { Router } from 'express'
 import db from '../db/index.js'
 import { buildInsert, buildUpdate, genId, isClientId, rowToObj, rowsToObjs, today, TABLES } from '../lib/serialize.js'
 import { DEMO_USER, DEMO_DECOR } from '../db/init.js'
+import { purgeHouseCascade, removeUploadFiles, isUploadUrl } from '../lib/cleanup.js'
+
+/** 只保留上传接口产出的图片地址，挡掉任意字符串 / 路径穿越 */
+const cleanImages = (v) => (Array.isArray(v) ? v.filter(isUploadUrl).slice(0, 9) : [])
 
 export const router = Router()
 
@@ -152,7 +156,7 @@ router.post('/houses', async (req, res, next) => {
       fit: b.fit || '精装',
       tags: Array.isArray(b.tags) ? b.tags : [],
       facilities: Array.isArray(b.facilities) ? b.facilities : [],
-      images: Array.isArray(b.images) ? b.images : [],
+      images: cleanImages(b.images),
       ownerId: await currentUserCharId(req),
       status: 'available',
       availableFrom: b.availableFrom || '',
@@ -176,24 +180,53 @@ router.post('/houses', async (req, res, next) => {
 
 router.patch('/houses/:id', async (req, res, next) => {
   try {
-    const exist = await db.get('SELECT id FROM houses WHERE id = ?', [req.params.id])
-    if (!exist) return res.status(404).json({ ok: false, error: '房源不存在' })
+    const oldRow = await db.get('SELECT * FROM houses WHERE id = ?', [req.params.id])
+    if (!oldRow) return res.status(404).json({ ok: false, error: '房源不存在' })
+    // 只有房主能改：否则任何登录用户都能改别人的挂牌价 / 状态
+    const charId = await currentUserCharId(req)
+    if (rowToObj('houses', oldRow).ownerId !== charId) {
+      return res.status(403).json({ ok: false, error: '只能修改自己发布的房源' })
+    }
     const allowed = {}
     for (const k of ['title', 'price', 'deposit', 'area', 'rooms', 'halls', 'baths', 'floor', 'totalFloor', 'orientation', 'fit', 'tags', 'facilities', 'images', 'status', 'availableFrom', 'minLease', 'desc', 'featured', 'x', 'y', 'trade']) {
       if (req.body[k] !== undefined) allowed[k] = req.body[k]
     }
+    if (allowed.images !== undefined) allowed.images = cleanImages(allowed.images)
     const u = buildUpdate('houses', allowed, 'id', req.params.id)
     if (u) await db.run(u.sql, u.params)
     const row = await db.get('SELECT * FROM houses WHERE id = ?', [req.params.id])
+    // 替换实拍图时，把被移除的旧图文件一并删掉（更新成功之后才删，避免删了图却没更新成）
+    if (Array.isArray(allowed.images)) {
+      const before = rowToObj('houses', oldRow).images || []
+      const kept = new Set(allowed.images)
+      removeUploadFiles(before.filter((x) => !kept.has(x)))
+    }
     res.json({ ok: true, data: rowToObj('houses', row) })
   } catch (e) { next(e) }
 })
 
 router.delete('/houses/:id', async (req, res, next) => {
   try {
-    await db.run('DELETE FROM houses WHERE id = ?', [req.params.id])
-    await db.run('DELETE FROM favorites WHERE house_id = ?', [req.params.id])
-    res.json({ ok: true, data: { id: req.params.id } })
+    const id = req.params.id
+    const row = await db.get('SELECT * FROM houses WHERE id = ?', [id])
+    if (!row) return res.status(404).json({ ok: false, error: '房源不存在' })
+    const house = rowToObj('houses', row)
+
+    // 只有房主能删：没有这一步，任何登录用户都能删别人的房源
+    const charId = await currentUserCharId(req)
+    if (house.ownerId !== charId) return res.status(403).json({ ok: false, error: '只能删除自己发布的房源' })
+
+    // 正在进行中的交易不能一删了之，否则拍卖记录/租约立刻变成孤儿
+    const liveAuction = await db.get("SELECT id FROM auctions WHERE house_id = ? AND status = 'live'", [id])
+    if (liveAuction) return res.status(409).json({ ok: false, error: '该房源正在拍卖中，请先撤回拍卖再删除' })
+    const activeLease = await db.get("SELECT id FROM leases WHERE house_id = ? AND status IN ('pending', 'active')", [id])
+    if (activeLease) return res.status(409).json({ ok: false, error: '该房源还有进行中的租约，请先解约再删除' })
+
+    const removed = await purgeHouseCascade(id)
+    // 数据库删干净之后再动磁盘：先删文件后失败回滚，就会出现「记录还在、图没了」的坏状态
+    const files = removeUploadFiles(house.images)
+
+    res.json({ ok: true, data: { id, removed: { ...removed, files } } })
   } catch (e) { next(e) }
 })
 

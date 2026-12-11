@@ -9,6 +9,7 @@ import { seedIfEmpty, DEMO_DECOR } from '../db/init.js'
 import { CHARS, AVATARS, DISTRICTS } from '../../src/data/seed.js'
 import { redis } from '../lib/redis.js'
 import { resetAuction } from '../db/auction.js'
+import { removeUploadFiles, purgeOrphanRows, gcUploadFiles, isUploadUrl } from '../lib/cleanup.js'
 
 export const router = Router()
 
@@ -39,8 +40,8 @@ router.patch('/user', async (req, res, next) => {
       if (patch.avatar && !isUpload && !AVATARS.some((a) => a.id === patch.avatar)) {
         return res.status(400).json({ ok: false, error: '头像不存在' })
       }
-      // 防过长 / 非法字符：只放行 /uploads/ 前缀且不超长
-      if (isUpload && patch.avatar.length > 255) {
+      // /uploads/ 开头还不够，必须是我们上传接口生成的命名，挡掉 ../ 之类的伪造路径
+      if (isUpload && !isUploadUrl(patch.avatar)) {
         return res.status(400).json({ ok: false, error: '头像地址不合法' })
       }
     }
@@ -49,9 +50,15 @@ router.patch('/user', async (req, res, next) => {
       const target = CHARS.find((c) => c.id === patch.charId)
       if (target?.name) patch.name = target.name
     }
+    const before = await db.get('SELECT avatar FROM users WHERE id = ?', [uid])
     const u = buildUpdate('users', patch, 'id', uid)
     if (u) await db.run(u.sql, u.params)
     const row = await db.get('SELECT * FROM users WHERE id = ?', [uid])
+    // 换了新头像后，把上一张自定义上传的图从磁盘清掉，避免越换越多垃圾文件
+    if (patch.avatar !== undefined) {
+      const old = String(before?.avatar ?? before?.AVATAR ?? '')
+      if (old && old !== patch.avatar) removeUploadFiles([old])
+    }
     res.json({ ok: true, data: stripUser(rowToObj('users', row)) })
   } catch (e) { next(e) }
 })
@@ -95,6 +102,9 @@ router.post('/reset', async (req, res, next) => {
     await Promise.all(auc.ids.map((id) => redis.rankClear('auction:' + id)))
     // 限流桶一并清空：重置语义应包含「把调试/测试期间打满的登录、发帖等计数归零」
     await redis.rateClearAll()
-    res.json({ ok: true, data: r })
+    // 重置后房源/头像都回到种子数据，之前上传的图全部成了无人引用的垃圾，顺手回收
+    const orphans = await purgeOrphanRows()
+    const gc = await gcUploadFiles({ minAgeMs: 0 })
+    res.json({ ok: true, data: { ...r, orphans, gc } })
   } catch (e) { next(e) }
 })

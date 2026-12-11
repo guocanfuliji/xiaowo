@@ -87,9 +87,10 @@ const statusPill = (h) => (h.trade === 'sale'
 
 function confirm(id) { setBookingStatus(id, 'done'); toast('已确认看房') }function cancel(id) { setBookingStatus(id, 'canceled') }
 
-function del(id) {
+async function del(id) {
   const h = houseById(id)
-  if (window.confirm(`确定删除房源「${h.title}」吗？此操作不可撤销。`)) removeHouse(id)
+  if (!h) return
+  if (window.confirm(`确定删除房源「${h.title}」吗？此操作不可撤销。`)) await removeHouse(id)
 }
 </script>
 

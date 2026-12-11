@@ -17,6 +17,7 @@ import { router as sale } from './routes/sale.js'
 import { router as auth } from './routes/auth.js'
 import { router as auction } from './routes/auction.js'
 import { router as upload, UPLOAD_DIR } from './routes/upload.js'
+import { purgeOrphanRows } from './lib/cleanup.js'
 import { initAuction } from './db/auction.js'
 import { attachUser } from './lib/auth.js'
 import { initRedis, waitForRedis, onRedisReady, getStatus as redisStatus, redis } from './lib/redis.js'
@@ -105,6 +106,8 @@ const seed = await seedIfEmpty()
 const communitySeed = await seedCommunityIfEmpty()
 const saleSeed = await seedSaleIfEmpty()
 const auctionSeed = await initAuction()
+// 老版本删房源只清 favorites，库里可能已经躺着指向不存在房源的评价/预约/意向/拍卖，启动时扫掉
+const orphanClean = await purgeOrphanRows()
 onRedisReady(() => warmHotRank())
 const rds = initRedis()
 
@@ -121,6 +124,8 @@ app.listen(config.port, config.host, async () => {
   console.log(`  数据库   ${describeDb()}`)
   console.log(`  驱动     ${conn.dialect} · 建表 ${schema.file}`)
   console.log(`  数据     ${seed.seeded ? '首次导入种子数据' : '已有数据，跳过导入'} · 房源 ${seed.houses} 条`)
+  const orphanCount = Object.values(orphanClean || {}).reduce((a, b) => a + Number(b || 0), 0)
+  if (orphanCount > 0) console.log(`  清理     已回收 ${orphanCount} 条孤儿数据（指向不存在房源的残留）`)
   console.log(`  社区     ${communitySeed.seeded ? '已导入示例帖' : '沿用已有帖子'} · 帖子 ${communitySeed.posts} 条${warmed ? ' · 热榜已预热 ' + warmed + ' 条' : ''}`)
   console.log(`  售房     ${saleSeed.seeded ? '已补充二手房源' : '沿用已有在售房源'} · 在售 ${saleSeed.sale} 套${schema.migrated?.length ? ' · 结构升级 ' + schema.migrated.join(', ') : ''}`)
   console.log(`  拍卖     ${auctionSeed.seeded ? '已导入演示拍卖' : '沿用已有拍卖'} · 场次 ${auctionSeed.count} 场`)

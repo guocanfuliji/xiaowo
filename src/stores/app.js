@@ -333,15 +333,26 @@ export function updateHouseStatus(id, status) {
   toast(`「${h.title}」${txt}`)
 }
 
-export function removeHouse(id) {
+export async function removeHouse(id) {
   const i = state.houses.findIndex((h) => h.id === id)
-  if (i < 0) return
+  if (i < 0) return false
   const title = state.houses[i].title
-  state.houses.splice(i, 1)
+  // 后端有「拍卖中 / 有租约不能删」的守卫，必须等服务端确认后再改本地，
+  // 否则会被拒了但页面上已经没了，刷新才回来
+  if (net.online) {
+    try {
+      await Api.houses.remove(id)
+    } catch (e) {
+      toast(e.message || '删除失败', 'warn')
+      return false
+    }
+  }
+  const j = state.houses.findIndex((h) => h.id === id)
+  if (j >= 0) state.houses.splice(j, 1)
   const f = state.favorites.indexOf(id)
   if (f >= 0) state.favorites.splice(f, 1)
-  push(Api.houses.remove(id), '删除房源')
   toast(`已删除房源「${title}」`, 'warn')
+  return true
 }
 
 export function visitHouse(id) {
