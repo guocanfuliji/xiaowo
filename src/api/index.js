@@ -21,7 +21,10 @@ export const Api = {
   },
 
   houses: {
+    /** 服务端分页：返回 { ok, data, total, limit, offset, hasMore } */
+    page: (q) => api.getRaw('/houses' + qs(q)),
     list: (q) => api.get('/houses' + qs(q)),
+    counts: () => api.get('/houses/counts'),
     one: (id) => api.get('/houses/' + id),
     create: (h) => api.post('/houses', h),
     update: (id, patch) => api.patch('/houses/' + id, patch),

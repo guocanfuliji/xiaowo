@@ -125,12 +125,14 @@ DDL 见 `server/db/schema.mysql.sql` 与 `server/db/schema.sqlite.sql`。
 ## 后端 API
 
 基址 `http://127.0.0.1:3001/api`，统一返回 `{ ok: true, data }` / `{ ok: false, error }`。
+分页接口（`/houses`）的 `data` 仍是数组，另带同级的 `total` `limit` `offset` `hasMore`。
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | GET | `/health` | 健康检查：驱动、连接串、房源数、运行时长 |
 | GET | `/bootstrap` | 全量快照（用户/房源/租约/账单/预约/消息/好友/评价/动态/收藏/装修） |
-| GET | `/houses` | 房源列表，支持 `district` `type` `trade=rent\|sale` `status` `q` `minPrice` `maxPrice` `rooms` `sort` |
+| GET | `/houses` | 房源列表，筛选：`district` `type` `trade=rent\|sale` `status` `notStatus`（逗号分隔，如 `pending`）`tag` `featured=1` `q`（标题/地址/描述/标签/街区名/房型名/房东名）`minPrice` `maxPrice` `rooms` `sort`（`recommend` `priceAsc` `priceDesc` `areaDesc` `newest` `rating`）；分页：`limit`（1–60，不传=全量）`offset`，响应额外带 `total` `hasMore` |
+| GET | `/houses/counts` | 首页顶部数字：`{ rent, sale }` |
 | GET | `/houses/:id` | 房源详情 |
 | POST | `/houses` | 发布房源（必填 title/address/price/area；出租另需 availableFrom，出售 `trade=sale` 时校验跳过） |
 | PATCH | `/houses/:id` | 更新房源（状态、价格、标签等白名单字段） |

@@ -28,7 +28,7 @@ export function setToken(t) {
 
 const BASE = import.meta.env.VITE_API_BASE || '/api'
 
-async function request(path, { method = 'GET', body } = {}) {
+async function request(path, { method = 'GET', body } = {}, raw = false) {
   const headers = {}
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   if (session.token) headers.Authorization = 'Bearer ' + session.token
@@ -55,11 +55,14 @@ async function request(path, { method = 'GET', body } = {}) {
   if (!res.ok || !json || json.ok === false) {
     throw new Error((json && json.error) || `请求失败（HTTP ${res.status}）`)
   }
-  return json.data
+  // 分页接口要拿到 total / hasMore 这些同层元数据，不能只取 data
+  return raw ? json : json.data
 }
 
 export const api = {
   get: (p) => request(p),
+  /** 保留完整响应体（{ ok, data, total, ... }），分页列表用 */
+  getRaw: (p) => request(p, {}, true),
   post: (p, b) => request(p, { method: 'POST', body: b ?? {} }),
   patch: (p, b) => request(p, { method: 'PATCH', body: b ?? {} }),
   put: (p, b) => request(p, { method: 'PUT', body: b ?? {} }),
