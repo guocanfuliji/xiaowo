@@ -99,34 +99,32 @@ export const housePos = (h) => {
 
 /**
  * 同一街区里可能挤着五六套房，光靠 x/y 的相对偏移在地图上会叠成一坨。
- * 这里额外按「同街区房源序号」铺一个 3×4 的网格槽位，保证气泡互不遮挡；
+ * 这里再按「房源 id」铺一层稳定偏移，保证气泡互不遮挡；
  * 只在视觉层面拉开，不改变房源归属的街区。
+ *
+ * 关键：偏移只由 id 决定，不能依赖「同街区序号」——
+ * 房源改成分页/按需加载后，同一个页面拿到的集合大小不同，序号就会变，
+ * 结果是同一套房在地图页和详情页小地图上位置不一样（实测差约 1 公里）。
  */
-const SLOT = [
-  [0, 0], [1, 0], [-1, 0],
-  [0, 1], [1, 1], [-1, 1],
-  [0, -1], [1, -1], [-1, -1],
-  [2, 0], [-2, 0], [2, 1]
-]
-
-export const placeHouses = (list = []) => {
-  const groups = {}
-  list.forEach((h) => {
-    const k = h.district || 'center'
-    ;(groups[k] || (groups[k] = [])).push(h)
-  })
-  Object.values(groups).forEach((g) => g.sort((a, b) => String(a.id).localeCompare(String(b.id))))
-  return list.map((h) => {
-    const base = housePos(h)
-    const g = groups[h.district || 'center']
-    const slot = SLOT[g.indexOf(h) % SLOT.length]
-    return {
-      ...h,
-      lng: +(base.lng + slot[0] * 0.0088).toFixed(6),
-      lat: +(base.lat + slot[1] * 0.0061).toFixed(6)
-    }
-  })
+const hashOf = (s) => {
+  let h = 2166136261
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i)
+    h = Math.imul(h, 16777619)
+  }
+  return h >>> 0
 }
+/** 稳定的 -0.5 ~ 0.5 伪随机量 */
+const jitterOf = (id, salt) => (hashOf(String(id) + salt) % 1000) / 1000 - 0.5
+
+export const placeHouses = (list = []) => list.map((h) => {
+  const base = housePos(h)
+  return {
+    ...h,
+    lng: +(base.lng + jitterOf(h.id, 'lng') * 0.032).toFixed(6),
+    lat: +(base.lat + jitterOf(h.id, 'lat') * 0.022).toFixed(6)
+  }
+})
 
 export const FACILITIES = [
   '海景阳台', '水母灯', '气泡WiFi', '贝壳浴缸', '开放式厨房',
