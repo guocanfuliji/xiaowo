@@ -18,6 +18,7 @@ import { router as auth } from './routes/auth.js'
 import { router as auction } from './routes/auction.js'
 import { router as upload, UPLOAD_DIR } from './routes/upload.js'
 import { purgeOrphanRows } from './lib/cleanup.js'
+import { logger, newTraceId, briefUrl } from './lib/logger.js'
 import { initAuction } from './db/auction.js'
 import { attachUser } from './lib/auth.js'
 import { initRedis, waitForRedis, onRedisReady, getStatus as redisStatus, redis } from './lib/redis.js'
@@ -25,6 +26,26 @@ import { initRedis, waitForRedis, onRedisReady, getStatus as redisStatus, redis 
 const app = express()
 app.disable('x-powered-by')
 app.set('trust proxy', config.trustProxy === 'true' ? 1 : (Number(config.trustProxy) || false))
+
+/* ---------- 请求日志：一个请求一个 traceId，响应头回传，日志一行说完 ---------- */
+app.use((req, res, next) => {
+  const id = newTraceId()
+  req.traceId = id
+  res.setHeader('X-Trace-Id', id)
+  const t0 = process.hrtime.bigint()
+  res.on('finish', () => {
+    const ms = Number(process.hrtime.bigint() - t0) / 1e6
+    // 静态图片、健康检查、CORS 预检太吵，默认只在 debug 级别出现
+    const noisy = req.method === 'OPTIONS' || req.path === '/api/health' || req.path.startsWith('/uploads/')
+    const level = res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : noisy ? 'debug' : 'info'
+    logger[level](
+      `[${id}]`, req.method, briefUrl(req.originalUrl), res.statusCode, `${ms.toFixed(1)}ms`,
+      req.authUserId ? `u=${req.authUserId}` : 'guest'
+    )
+  })
+  next()
+})
+
 // 本地开发默认全放开；线上配 CORS_ORIGIN 就只认这些来源
 app.use(cors(config.corsOrigin.length ? { origin: config.corsOrigin } : undefined))
 app.use(express.json({ limit: '2mb' }))
@@ -97,10 +118,16 @@ if (fs.existsSync(dist)) {
 app.use((err, req, res, next) => {
   // body-parser 的体积超限（raw/json 都算）：回一个用户能看懂的上传提示，别让前端拿到 500
   if (err.type === 'entity.too.large' || err.status === 413) {
-    return res.status(413).json({ ok: false, error: '图片不能超过 5MB，请压缩后再上传' })
+    return res.status(413).json({ ok: false, error: '图片不能超过 5MB，请压缩后再上传', traceId: req.traceId })
   }
-  console.error('[api error]', req.method, req.originalUrl, '-', err.message)
-  res.status(500).json({ ok: false, error: err.message })
+  console.error(`[${req.traceId || '-'}] api error`, req.method, req.originalUrl, '-', err.message)
+  // 生产环境不外泄内部错误；开发/测试保留原文，排查时省一步。两种情况都给 traceId
+  const expose = process.env.NODE_ENV !== 'production'
+  res.status(500).json({
+    ok: false,
+    error: expose ? err.message : '服务器开小差了，请稍后再试',
+    traceId: req.traceId
+  })
 })
 
 /* ---------- 启动 ---------- */

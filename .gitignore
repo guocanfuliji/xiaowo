@@ -10,3 +10,6 @@ dist/
 .env
 server/data/
 *.log
+
+# E2E 截图/产物
+tests/e2e/.artifacts/

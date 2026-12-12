@@ -16,9 +16,11 @@
     "start": "npm run build && node --experimental-sqlite server/index.js",
     "db:health": "node -e \"fetch('http://127.0.0.1:3001/api/health').then(r=>r.json()).then(j=>console.log(JSON.stringify(j,null,2)))\"",
     "test": "node tests/smoke.mjs",
-    "test:unit": "node --test tests/unit/serialize.test.mjs tests/unit/cleanup.test.mjs",
+    "test:unit": "node --test \"tests/unit/**/*.test.mjs\"",
     "db:reset": "node --experimental-sqlite scripts/reset-demo.mjs",
-    "test:stress": "node --experimental-sqlite tests/stress-auction.mjs"
+    "test:stress": "node --experimental-sqlite tests/stress-auction.mjs",
+    "test:e2e": "node tests/e2e/run.mjs",
+    "test:all": "npm run test:unit && npm test && npm run test:e2e"
   },
   "dependencies": {
     "cors": "^2.8.5",

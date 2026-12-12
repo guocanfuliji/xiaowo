@@ -6,7 +6,7 @@ import db from '../db/index.js'
 import { buildInsert, buildUpdate, genId, isClientId, rowToObj, rowsToObjs, today, TABLES } from '../lib/serialize.js'
 import { DEMO_USER, DEMO_DECOR } from '../db/init.js'
 import { purgeHouseCascade, removeUploadFiles, isUploadUrl } from '../lib/cleanup.js'
-import { DISTRICTS, HOUSE_TYPES, CHARS, idsMatching } from '../lib/dict.js'
+import { buildHouseFilter, readPage, orderOf } from '../lib/house-query.js'
 
 /** 只保留上传接口产出的图片地址，挡掉任意字符串 / 路径穿越 */
 const cleanImages = (v) => (Array.isArray(v) ? v.filter(isUploadUrl).slice(0, 9) : [])
@@ -90,87 +90,11 @@ router.get('/bootstrap', async (req, res, next) => {
 })
 
 /* ---------------- 房源 ---------------- */
-/** 单页上限：列表一次最多 60 条，避免 ?limit=99999 把整表拉走 */
-const MAX_LIMIT = 60
-
-/** 排序表达式：recommend 用「可租优先 + 综合分」，其余与首页 SORTS 一一对应 */
-const ORDER_MAP = {
-  recommend: "(CASE WHEN status = 'available' THEN 0 ELSE 1 END) ASC, (rating * 30 + views / 60.0 + CASE WHEN featured = 1 THEN 20 ELSE 0 END) DESC, id DESC",
-  priceAsc: 'price ASC, id ASC',
-  priceDesc: 'price DESC, id ASC',
-  areaDesc: 'area DESC, id ASC',
-  newest: 'created_at DESC, id DESC',
-  rating: 'rating DESC, id DESC'
-}
-
-/**
- * 筛选条件全部下推到 SQL —— 分页的前提。
- * 本地 filter 之后再 slice 是「假分页」：数据一多照样全表传输。
- */
-function buildHouseFilter(query = {}) {
-  const { district, type, trade, status, notStatus, rooms, maxPrice, minPrice, tag, featured, q, ids, owner } = query
-  const where = []
-  const params = []
-  const marks = (n) => new Array(n).fill('?').join(',')
-
-  // 批量按 id 取：收藏 / 账单 / 租约这类只存了 house_id 的地方，用它按需补齐
-  // 传了 ids 却解析出空集 → 明确返回空，而不是「不加条件」变成全表
-  if (ids !== undefined) {
-    const list = String(ids).split(',').map((s) => s.trim()).filter(Boolean).slice(0, MAX_LIMIT)
-    if (!list.length) where.push('1 = 0')
-    else { where.push(`id IN (${marks(list.length)})`); params.push(...list) }
-  }
-  if (owner) { where.push('owner_id = ?'); params.push(owner) }
-
-  if (district) { where.push('district = ?'); params.push(district) }
-  if (type) { where.push('type = ?'); params.push(type) }
-  if (trade) { where.push('trade = ?'); params.push(trade === 'sale' ? 'sale' : 'rent') }
-  if (status) { where.push('status = ?'); params.push(status) }
-  if (notStatus) {
-    const list = String(notStatus).split(',').map((s) => s.trim()).filter(Boolean)
-    if (list.length) { where.push(`status NOT IN (${marks(list.length)})`); params.push(...list) }
-  }
-  if (featured === '1' || featured === 'true') where.push('featured = 1')
-  if (rooms) { where.push('rooms >= ?'); params.push(Number(rooms)) }
-  if (maxPrice) { where.push('price <= ?'); params.push(Number(maxPrice)) }
-  if (minPrice) { where.push('price >= ?'); params.push(Number(minPrice)) }
-  // tags 是 JSON 文本数组，用 '"值"' 精确匹配，避免「海景」命中「海景阳台」
-  if (tag) { where.push('tags LIKE ?'); params.push(`%"${tag}"%`) }
-
-  if (q) {
-    const kw = String(q).trim()
-    if (kw) {
-      const like = `%${kw}%`
-      const parts = ['title LIKE ?', 'address LIKE ?', 'description LIKE ?', 'tags LIKE ?']
-      params.push(like, like, like, like)
-      // 中文名搜索：用户敲「水母田」「菠萝屋」「珊迪」，库里存的是 id
-      const dIds = idsMatching(DISTRICTS, kw)
-      if (dIds.length) { parts.push(`district IN (${marks(dIds.length)})`); params.push(...dIds) }
-      const tIds = idsMatching(HOUSE_TYPES, kw)
-      if (tIds.length) { parts.push(`type IN (${marks(tIds.length)})`); params.push(...tIds) }
-      const cIds = idsMatching(CHARS, kw)
-      if (cIds.length) { parts.push(`owner_id IN (${marks(cIds.length)})`); params.push(...cIds) }
-      where.push('(' + parts.join(' OR ') + ')')
-    }
-  }
-
-  return { whereSql: where.length ? 'WHERE ' + where.join(' AND ') : '', params }
-}
-
-/** 解析分页参数：不传 limit = 全量（兼容旧调用），传了就夹在 1..60 */
-function readPage(query = {}) {
-  const raw = Number(query.limit)
-  const limit = Number.isFinite(raw) && raw > 0 ? Math.min(Math.floor(raw), MAX_LIMIT) : 0
-  const rawOffset = Number(query.offset)
-  const offset = Number.isFinite(rawOffset) && rawOffset > 0 ? Math.floor(rawOffset) : 0
-  return { limit, offset }
-}
-
 router.get('/houses', async (req, res, next) => {
   try {
     const { whereSql, params } = buildHouseFilter(req.query)
     const { limit, offset } = readPage(req.query)
-    const order = ORDER_MAP[req.query.sort] || ORDER_MAP.recommend
+    const order = orderOf(req.query.sort)
 
     // 总数和当页数据各查一次：total 用不上 LIMIT，必须独立统计
     const countRow = await db.get(`SELECT COUNT(*) AS cnt FROM houses ${whereSql}`, params)
